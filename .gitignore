@@ -1,0 +1,6 @@
+.theos/
+packages/
+build/
+*.obj
+*.exe
+.DS_Store
