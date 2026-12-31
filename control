@@ -1,6 +1,6 @@
 Package: io.github.cheseecake.antinotch
 Name: AntiNotch
-Version: 0.1.0
+Version: 0.2.0
 Architecture: iphoneos-arm64e
 Description: Move the native status bar and Dynamic Island below the XS Max cutout in portrait.
 Maintainer: cheseecake
