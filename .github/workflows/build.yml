@@ -1,0 +1,46 @@
+name: AntiNotch RootHide
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check layout and injection filter
+        run: |
+          clang -Wall -Wextra -Werror tests/layout.c -o "$RUNNER_TEMP/layout"
+          "$RUNNER_TEMP/layout"
+          plutil -lint AntiNotch.plist
+      - name: Set up RootHide Theos
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew install ldid dpkg
+          git clone --no-checkout https://github.com/roothide/theos.git "$RUNNER_TEMP/theos"
+          git -C "$RUNNER_TEMP/theos" checkout bd7472278437fc1d37c083bb391f17152e924527
+          git -C "$RUNNER_TEMP/theos" submodule update --init --recursive --jobs 4
+          echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
+      - name: Build and verify RootHide deb
+        run: |
+          make package FINALPACKAGE=1
+          deb=$(find packages -name '*.deb' -print -quit)
+          test "$(dpkg-deb -f "$deb" Architecture)" = iphoneos-arm64e
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/unpacked"
+          dir="$RUNNER_TEMP/unpacked/Library/MobileSubstrate/DynamicLibraries"
+          plutil -lint "$dir/AntiNotch.plist"
+          lipo "$dir/AntiNotch.dylib" -verify_arch arm64e
+          otool -L "$dir/AntiNotch.dylib" | tee "$RUNNER_TEMP/links"
+          grep -F '.jbroot/usr/lib/libsubstrate.dylib' "$RUNNER_TEMP/links"
+          shasum -a 256 "$deb"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AntiNotch-RootHide
+          path: packages/*.deb
+          if-no-files-found: error
